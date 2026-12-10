@@ -1,67 +1,44 @@
-name: Refresh Snap On Grype Release
-
+name: Review Grype dependency updates
 on:
   schedule:
-    - cron: "23 6 * * *"
+    - cron: '23 6 * * *'
   workflow_dispatch:
-
 permissions:
-  contents: read
-
+  contents: write
+  pull-requests: write
+  actions: write
+concurrency:
+  group: grype-dependency-update
+  cancel-in-progress: false
 jobs:
-  refresh-snap:
+  update:
     runs-on: ubuntu-latest
-
     steps:
-    - name: Check out repository
-      uses: actions/checkout@v4
-
-    - name: Resolve grype version
-      id: grype
-      run: |
-        latest="$(python3 - <<'PY'
-        import json
-        import urllib.request
-
-        req = urllib.request.Request(
-            "https://api.github.com/repos/anchore/grype/releases/latest",
-            headers={
-                "Accept": "application/vnd.github+json",
-                "User-Agent": "grummage-ci",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=30) as response:
-            release = json.load(response)
-        print(release["tag_name"].lstrip("v"))
-        PY
-        )"
-        current="$(grep -m1 'GRYPE_VERSION=' snap/snapcraft.yaml | cut -d= -f2)"
-        echo "latest=${latest}" >> "$GITHUB_OUTPUT"
-        echo "current=${current}" >> "$GITHUB_OUTPUT"
-        if [ "${latest}" = "${current}" ]; then
-          echo "changed=false" >> "$GITHUB_OUTPUT"
-        else
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-        fi
-
-    - name: Update snapcraft grype pin for this build
-      if: steps.grype.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
-      run: |
-        sed -i "s/^      GRYPE_VERSION=.*/      GRYPE_VERSION=${{ steps.grype.outputs.latest }}/" snap/snapcraft.yaml
-
-    - name: Build snap
-      if: steps.grype.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
-      id: build
-      uses: snapcore/action-build@v1
-
-    - name: Upload rebuilt snap
-      if: steps.grype.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
-      uses: actions/upload-artifact@v4
-      with:
-        name: grummage-snap-grype-${{ steps.grype.outputs.latest }}
-        path: ${{ steps.build.outputs.snap }}
-
-    - name: No new grype release
-      if: steps.grype.outputs.changed != 'true' && github.event_name != 'workflow_dispatch'
-      run: |
-        echo "snapcraft.yaml already pins grype ${{ steps.grype.outputs.current }}; nothing to rebuild."
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check source identity and updater boundaries
+        run: |
+          python3 scripts/test-snap-dependencies.py
+          python3 scripts/snap-dependencies.py check
+      - name: Resolve all architecture checksums
+        run: python3 scripts/snap-dependencies.py update
+      - name: Open a reviewable dependency update
+        id: pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: update-grype-dependency
+          add-paths: snap/grype-lock.json
+          commit-message: Update reviewed Grype dependency lock
+          title: Update bundled Grype and architecture checksums
+          body: |
+            Updates the Grype version and SHA-256 pins together for all supported snap architectures.
+            Grummage continues to build from this repository checkout; the build rejects a mismatch between its Python and snap versions.
+            The installed snap workflow is dispatched explicitly because PRs created with GITHUB_TOKEN do not trigger ordinary PR workflows.
+            Review the lock and passing exact-head build/runtime evidence before merging. Stable promotion remains manual.
+      - name: Validate the PR branch
+        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run test-snap-can-build.yml --ref update-grype-dependency

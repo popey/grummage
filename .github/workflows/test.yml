@@ -11,7 +11,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest, macOS-latest]
+        os: [ubuntu-22.04, windows-latest, macos-15-intel]
         python-version: ['3.8', '3.9', '3.10', '3.11', '3.12']
         
     steps:
@@ -33,6 +33,5 @@ jobs:
 
     - name: Test installation
       run: |
-        grummage --help
-        echo "Help command completed successfully"
+        python -c 'import subprocess; r = subprocess.run(["grummage", "--help"], check=True, capture_output=True, text=True); assert "Interactive terminal frontend for Grype" in r.stdout'
       shell: bash

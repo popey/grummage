@@ -1,0 +1,45 @@
+name: Build and test installed snap
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check local source and dependency lock
+        run: |
+          python3 scripts/test-snap-dependencies.py
+          python3 scripts/snap-dependencies.py check
+      - name: Build snap
+        uses: snapcore/action-build@v1
+        id: snapcraft
+      - name: Review snap
+        uses: diddlesnaps/snapcraft-review-action@v1
+        with:
+          snap: ${{ steps.snapcraft.outputs.snap }}
+          isClassic: 'false'
+      - name: Install strict snap
+        env:
+          SNAP_FILE: ${{ steps.snapcraft.outputs.snap }}
+        run: sudo snap install --dangerous "$SNAP_FILE"
+      - name: Test installed source identity and Grype executable
+        run: python3 scripts/installed-snap-test.py
+      - name: Retain snap and installed evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snap-amd64
+          path: |
+            ${{ steps.snapcraft.outputs.snap }}
+            test-results/
+            /home/runner/.local/state/snapcraft/log/
