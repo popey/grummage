@@ -156,6 +156,38 @@ class RunGrypeAnalysisTests(unittest.TestCase):
         app.on_grype_complete.assert_not_called()
 
 
+class BoundActionTests(unittest.TestCase):
+    def test_view_shortcuts_wait_for_report_then_dispatch_once(self):
+        app = grummage.Grummage()
+        for action, loader in (
+            ('action_load_tree_by_package_name', 'load_tree_by_package_name'),
+            ('action_load_tree_by_package_type', 'load_tree_by_type'),
+            ('action_load_tree_by_vulnerability', 'load_tree_by_vulnerability'),
+            ('action_load_tree_by_severity', 'load_tree_by_severity'),
+        ):
+            with self.subTest(action=action):
+                mocked = mock.Mock()
+                setattr(app, loader, mocked)
+                app.vulnerability_report = None
+                getattr(app, action)()
+                mocked.assert_not_called()
+                app.vulnerability_report = {'matches': []}
+                getattr(app, action)()
+                mocked.assert_called_once_with()
+
+    def test_explain_without_selection_does_not_start_worker(self):
+        app = grummage.Grummage()
+        app.notify = mock.Mock()
+        app.explain_vulnerability_worker = mock.Mock()
+        app.action_explain_vulnerability()
+        app.explain_vulnerability_worker.assert_not_called()
+        app.notify.assert_called_once()
+        app.selected_vuln_id = 'TEST-ALPHA'
+        app.detailed_text = 'Owned fixture details'
+        app.action_explain_vulnerability()
+        app.explain_vulnerability_worker.assert_called_once_with('TEST-ALPHA', 'Owned fixture details')
+
+
 class OnKeyTests(unittest.IsolatedAsyncioTestCase):
     async def test_non_search_binding_keys_do_not_trigger_duplicate_actions(self):
         app = grummage.Grummage()
@@ -201,6 +233,14 @@ class OnKeyTests(unittest.IsolatedAsyncioTestCase):
 
 
 class SimulateKeyTests(unittest.TestCase):
+    def test_j_and_k_use_textual_cursor_actions(self):
+        app = grummage.Grummage()
+        app.tree_view = types.SimpleNamespace(action_cursor_down=mock.Mock(), action_cursor_up=mock.Mock())
+        app.action_simulate_key('down')
+        app.action_simulate_key('up')
+        app.tree_view.action_cursor_down.assert_called_once_with()
+        app.tree_view.action_cursor_up.assert_called_once_with()
+
     def test_left_collapses_cursor_node(self):
         app = grummage.Grummage()
         cursor_node = mock.Mock()

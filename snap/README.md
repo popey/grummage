@@ -31,7 +31,21 @@ checks before merging; stable promotion is manual.
 
 Installed checks validate help, the Python distribution's version, and execution
 of the bundled Grype at the locked version. They retain command output and
-`test-results/result.json`. Interactive vulnerability navigation and live advisory
-database scanning are separate coverage, not implied by these checks. Foreign
-architecture hashes are pinned, but amd64 CI does not establish their runtime
-compatibility.
+`test-results/result.json`.
+
+`python3 scripts/terminal-test.py` runs the installed Python application in a real
+terminal using two original vulnerability records and a test-owned SPDX document.
+Its driver substitutes only Grype's external process responses, checking the
+actual SBOM and explanation input passed by the application. The CLI, file loader,
+worker, UI and key actions are the installed implementation. The driver verifies
+that the imported application comes from the installed snap, not this checkout.
+View switching, h/j/k/l movement, Enter selection, search/next/previous, details,
+explanation and quit/reopen checks retain transcripts, module hashes, debug logs
+and scanner-call records under `test-results/terminal/`.
+
+These deterministic UI checks do not claim live database scanning or Grype's
+vulnerability-detection accuracy. The bundled real Grype is checked separately.
+Foreign architecture hashes are pinned, but amd64 CI does not establish their
+runtime compatibility. For native development, use `--native-python PATH` with an
+environment containing Grummage and Grype; its evidence explicitly records that
+it is not an installed-snap run.

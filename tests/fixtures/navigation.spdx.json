@@ -1,0 +1,12 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "Snapstead navigation fixture",
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://example.invalid/snapstead/navigation-fixture",
+  "creationInfo": {"creators": ["Tool: Snapstead fixture"], "created": "2026-12-10T00:00:00Z"},
+  "packages": [
+    {"SPDXID": "SPDXRef-Zebra", "name": "zebra-library", "versionInfo": "3.2.1", "supplier": "Organization: Zebra Example", "licenseConcluded": "Apache-2.0", "downloadLocation": "NOASSERTION"},
+    {"SPDXID": "SPDXRef-Alpha", "name": "alpha-client", "versionInfo": "1.2.3", "supplier": "Organization: Alpha Example", "licenseConcluded": "MIT", "downloadLocation": "NOASSERTION"}
+  ]
+}

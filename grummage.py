@@ -590,7 +590,7 @@ class Grummage(App):
         if self.vulnerability_report and "matches" in self.vulnerability_report:
             num_vulns = len(self.vulnerability_report["matches"])
             self.load_tree_by_package_name()
-            self.status_bar.update("Status: Vulnerability data loaded. Press N, T, V, S to change views, or E to explain.")
+            self.status_bar.update("Status: Vulnerability data loaded. Press p, t, v, s to change views, or e to explain.")
             self.notify(f"Analysis complete - found {num_vulns} vulnerabilities", severity="information")
             self.debug_log(f"Vulnerability data loaded into tree: {num_vulns} matches")
         else:
@@ -743,6 +743,30 @@ class Grummage(App):
 
 
 
+    def change_view(self, loader):
+        """Ignore view shortcuts until a scanner report is available."""
+        if self.vulnerability_report is None:
+            return
+        loader()
+
+    def action_load_tree_by_package_name(self):
+        self.change_view(self.load_tree_by_package_name)
+
+    def action_load_tree_by_package_type(self):
+        self.change_view(self.load_tree_by_type)
+
+    def action_load_tree_by_vulnerability(self):
+        self.change_view(self.load_tree_by_vulnerability)
+
+    def action_load_tree_by_severity(self):
+        self.change_view(self.load_tree_by_severity)
+
+    def action_explain_vulnerability(self):
+        if self.selected_vuln_id is None or self.detailed_text is None:
+            self.notify("Select a vulnerability before requesting an explanation.", severity="information")
+            return
+        self.explain_vulnerability_worker(self.selected_vuln_id, self.detailed_text)
+
     async def on_key(self, event):
         """Handle dedicated search-navigation keys not covered by BINDINGS."""
         key = event.key
@@ -869,16 +893,23 @@ class Grummage(App):
             current.expand()
             current = current.parent
 
-        # Select the node
-        self.tree_view.select_node(node)
         node.expand()
 
-        # Update status
-        self.status_bar.update(
-            f"Status: Result {self.search_index + 1}/{len(self.search_results)} for '{self.search_term}' - "
-            f"Press 'n' for next, 'N' for previous"
-        )
-        self.debug_log(f"Navigated to search result {self.search_index + 1}/{len(self.search_results)}")
+        def select_after_expansion():
+            # Expanded parents need a rendered row before move_cursor can find
+            # this node. Selecting immediately shows details but leaves the
+            # keyboard cursor at the root of the tree.
+            if self.search_index < 0 or self.search_results[self.search_index] is not node:
+                return
+            self.tree_view.select_node(node)
+            self.tree_view.focus()
+            self.status_bar.update(
+                f"Status: Result {self.search_index + 1}/{len(self.search_results)} for '{self.search_term}' - "
+                f"Press 'n' for next, 'N' for previous"
+            )
+            self.debug_log(f"Navigated to search result {self.search_index + 1}/{len(self.search_results)}")
+
+        self.call_after_refresh(select_after_expansion)
 
     def action_simulate_key(self, key_name):
         """Simulate simple navigation keys (used by BINDINGS). Non-fatal if Tree API varies between Textual versions."""
@@ -888,13 +919,17 @@ class Grummage(App):
 
             # Down / Up navigation
             if key_name == "down":
-                if hasattr(self.tree_view, "select_next"):
+                if hasattr(self.tree_view, "action_cursor_down"):
+                    self.tree_view.action_cursor_down()
+                elif hasattr(self.tree_view, "select_next"):
                     self.tree_view.select_next()
                 elif hasattr(self.tree_view, "cursor_down"):
                     self.tree_view.cursor_down()
                 return
             if key_name == "up":
-                if hasattr(self.tree_view, "select_previous"):
+                if hasattr(self.tree_view, "action_cursor_up"):
+                    self.tree_view.action_cursor_up()
+                elif hasattr(self.tree_view, "select_previous"):
                     self.tree_view.select_previous()
                 elif hasattr(self.tree_view, "cursor_up"):
                     self.tree_view.cursor_up()

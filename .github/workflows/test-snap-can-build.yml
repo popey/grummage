@@ -34,6 +34,8 @@ jobs:
         run: sudo snap install --dangerous "$SNAP_FILE"
       - name: Test installed source identity and Grype executable
         run: python3 scripts/installed-snap-test.py
+      - name: Navigate the installed UI with owned scanner fixtures
+        run: python3 scripts/terminal-test.py
       - name: Retain snap and installed evidence
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,0 +1,48 @@
+{
+  "matches": [
+    {
+      "vulnerability": {
+        "id": "TEST-ALPHA",
+        "severity": "High",
+        "fix": {
+          "versions": [
+            "1.2.4"
+          ]
+        }
+      },
+      "artifact": {
+        "name": "alpha-client",
+        "version": "1.2.3",
+        "type": "deb"
+      },
+      "relatedVulnerabilities": [
+        {
+          "id": "RELATED-ALPHA",
+          "dataSource": "https://example.invalid/test-fixture"
+        }
+      ]
+    },
+    {
+      "vulnerability": {
+        "id": "TEST-ZEBRA",
+        "severity": "Medium",
+        "fix": {
+          "versions": [
+            "3.2.2"
+          ]
+        }
+      },
+      "artifact": {
+        "name": "zebra-library",
+        "version": "3.2.1",
+        "type": "python"
+      },
+      "relatedVulnerabilities": [
+        {
+          "id": "RELATED-ZEBRA",
+          "dataSource": "https://example.invalid/test-fixture"
+        }
+      ]
+    }
+  ]
+}
