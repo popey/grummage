@@ -49,3 +49,10 @@ Foreign architecture hashes are pinned, but amd64 CI does not establish their
 runtime compatibility. For native development, use `--native-python PATH` with an
 environment containing Grummage and Grype; its evidence explicitly records that
 it is not an installed-snap run.
+
+Run the updater and binary installer only in a trusted checkout/staging directory
+without concurrent writers. Temporary files are created exclusively, permissions
+are set before closing them (by file descriptor where supported), and completed
+files replace the destination atomically. Existing destination symlinks are
+replaced without following their targets. The scripts do not protect a directory
+whose owner allows another process to replace its entries concurrently.

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -15,6 +16,16 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCK = Path('snap/grype-lock.json')
 ARCHES = {'amd64': 'amd64', 'arm64': 'arm64', 'ppc64el': 'ppc64le', 's390x': 's390x'}
 BASE = 'https://github.com/anchore/grype/releases/download'
+
+
+def set_open_file_mode(output, mode):
+    # Build/update directories are trusted and must not have concurrent writers.
+    # POSIX can set mode through the owned descriptor; Windows lacks fchmod.
+    fchmod = getattr(os, 'fchmod', None)
+    if fchmod is not None:
+        fchmod(output.fileno(), mode)
+    else:
+        os.chmod(output.name, mode)
 
 
 def version(value):
@@ -114,7 +125,7 @@ def update(root):
             temporary = Path(output.name)
             json.dump(new, output, indent=2)
             output.write('\n')
-        temporary.chmod(0o644)
+            set_open_file_mode(output, 0o644)
         temporary.replace(path)
     finally:
         if temporary is not None:
@@ -152,7 +163,7 @@ def install(root, arch, destination):
                 staged = Path(output.name)
                 with binary.open('rb') as source:
                     shutil.copyfileobj(source, output)
-            staged.chmod(0o755)
+                set_open_file_mode(output, 0o755)
             staged.replace(destination)
         finally:
             if staged is not None:
