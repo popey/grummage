@@ -26,6 +26,11 @@ RESULTS.mkdir(parents=True, exist_ok=True)
 ANSI = re.compile(rb'\x1b\[[0-?]*[ -/]*[@-~]')
 
 
+def require(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
 def terminal(directory, name, steps):
     evidence = directory / (name + '-scanner.json')
     command = [str(directory / 'terminal-driver.py'), str(directory / 'navigation.spdx.json'),
@@ -79,7 +84,7 @@ def terminal(directory, name, steps):
             child, status = os.waitpid(pid, os.WNOHANG)
             if child:
                 exited = True
-                assert os.waitstatus_to_exitcode(status) == 0, f'{name}: failed exit'
+                require(os.WIFEXITED(status) and os.WEXITSTATUS(status) == 0, f'{name}: failed exit status {status}')
                 break
             # Drain output so a final render cannot block the child's exit.
             if select.select([fd], [], [], 0.1)[0]:
@@ -90,16 +95,16 @@ def terminal(directory, name, steps):
                         raise
         else:
             raise AssertionError(f'{name}: did not quit')
-        assert b'Traceback' not in transcript and b'Error:' not in transcript
+        require(b'Traceback' not in transcript and b'Error:' not in transcript, 'Terminal reported an error')
         calls = json.loads(evidence.read_text())
         expected = ['database status fixture', 'owned SBOM passed to scanner']
         if name == 'navigation':
             expected.append('explain TEST-ALPHA')
             visible = ANSI.sub(b'', bytes(transcript))
-            assert b'1.2.3' in visible and b'1.2.4' in visible and b'High' in visible
-        assert calls['calls'] == expected, calls
-        assert calls['installed_snap'] is (not bool(args.native_python))
-        assert calls['module_sha256'] == hashlib.sha256((ROOT / 'grummage.py').read_bytes()).hexdigest()
+            require(b'1.2.3' in visible and b'1.2.4' in visible and b'High' in visible, 'Expected vulnerability details missing')
+        require(calls['calls'] == expected, calls)
+        require(calls['installed_snap'] is (not bool(args.native_python)), 'Unexpected application environment')
+        require(calls['module_sha256'] == hashlib.sha256((ROOT / 'grummage.py').read_bytes()).hexdigest(), 'Application source differs')
     finally:
         (RESULTS / (name + '.terminal')).write_bytes(transcript)
         for path in [evidence, directory / (name + '.debug')]:

@@ -179,9 +179,14 @@ class BoundActionTests(unittest.TestCase):
         app = grummage.Grummage()
         app.notify = mock.Mock()
         app.explain_vulnerability_worker = mock.Mock()
-        app.action_explain_vulnerability()
-        app.explain_vulnerability_worker.assert_not_called()
-        app.notify.assert_called_once()
+        for selected, details in ((None, None), (None, 'details'), ('TEST-ALPHA', None)):
+            with self.subTest(selected=selected, details=details):
+                app.notify.reset_mock()
+                app.selected_vuln_id = selected
+                app.detailed_text = details
+                app.action_explain_vulnerability()
+                app.explain_vulnerability_worker.assert_not_called()
+                app.notify.assert_called_once()
         app.selected_vuln_id = 'TEST-ALPHA'
         app.detailed_text = 'Owned fixture details'
         app.action_explain_vulnerability()
