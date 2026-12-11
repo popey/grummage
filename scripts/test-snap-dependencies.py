@@ -85,6 +85,7 @@ class DependenciesTests(unittest.TestCase):
                     dep.update(self.root)
             self.assertEqual(self.lock_path.read_bytes(), original)
 
+    @patch.object(dep.os, 'fchmod', None, create=True)
     def test_new_release_updates_all_architectures_and_noop_preserves_bytes(self):
         new = json.loads(json.dumps(self.lock).replace('0.122.1', '0.123.0'))
         with patch.object(dep, 'fetch', side_effect=[json.dumps(self.release(new)).encode(), self.manifest(new)]):
@@ -139,6 +140,7 @@ class DependenciesTests(unittest.TestCase):
         self.assertEqual(target.stat().st_mode & 0o777, 0o600)
         self.assertEqual(list(destination.parent.iterdir()), [destination])
 
+    @patch.object(dep.os, 'fchmod', None, create=True)
     def test_install_checks_digest_and_member_before_overwriting_destination(self):
         destination = self.root / 'bin/grype'
         destination.parent.mkdir()
