@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -18,7 +19,7 @@ BASE = 'https://github.com/anchore/grype/releases/download'
 
 
 def version(value):
-    if not isinstance(value, str) or not re.fullmatch(r'\d+\.\d+\.\d+', value):
+    if not isinstance(value, str) or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', value):
         raise ValueError('Expected an X.Y.Z release version')
     return tuple(map(int, value.split('.')))
 
@@ -108,15 +109,17 @@ def update(root):
             print('Grype lock is current')
             return
     # Only replace the lock after every architecture has resolved and validated.
-    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as output:
-        temporary = Path(output.name)
-        json.dump(new, output, indent=2)
-        output.write('\n')
+    temporary = None
     try:
-        temporary.chmod(0o644)
+        with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
+            json.dump(new, output, indent=2)
+            output.write('\n')
+            os.fchmod(output.fileno(), 0o644)
         temporary.replace(path)
     finally:
-        temporary.unlink(missing_ok=True)
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     print(f"Locked Grype {new['version']} for {', '.join(ARCHES)}")
 
 
@@ -144,8 +147,17 @@ def install(root, arch, destination):
                 shutil.copyfileobj(source, output)
         destination = Path(destination)
         destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(binary, destination)
-        destination.chmod(0o755)
+        staged = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as output:
+                staged = Path(output.name)
+                with binary.open('rb') as source:
+                    shutil.copyfileobj(source, output)
+                os.fchmod(output.fileno(), 0o755)
+            staged.replace(destination)
+        finally:
+            if staged is not None:
+                staged.unlink(missing_ok=True)
     print(f"Installed verified Grype {lock['version']} ({arch})")
 
 

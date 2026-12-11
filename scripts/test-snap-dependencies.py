@@ -15,6 +15,12 @@ spec.loader.exec_module(dep)
 
 
 class DependenciesTests(unittest.TestCase):
+    def test_versions_reject_unicode_digits(self):
+        self.assertEqual(dep.version('12.3.4'), (12, 3, 4))
+        for value in ('١.2.3', '1.２.3', '1.2.३'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                dep.version(value)
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -100,6 +106,38 @@ class DependenciesTests(unittest.TestCase):
                 info.size = 6
                 bundle.addfile(info, io.BytesIO(b'binary'))
         return data.getvalue()
+
+    def test_failed_lock_write_removes_temporary_and_preserves_lock(self):
+        original = self.lock_path.read_bytes()
+        before = set(self.lock_path.parent.iterdir())
+        new = json.loads(json.dumps(self.lock).replace('0.122.1', '0.123.0'))
+        def interrupted_dump(value, output, **kwargs):
+            output.write('{partial')
+            raise OSError('owned simulated disk failure')
+        with patch.object(dep, 'fetch', side_effect=[json.dumps(self.release(new)).encode(), self.manifest(new)]), patch.object(dep.json, 'dump', side_effect=interrupted_dump):
+            with self.assertRaises(OSError):
+                dep.update(self.root)
+        self.assertEqual(self.lock_path.read_bytes(), original)
+        self.assertEqual(set(self.lock_path.parent.iterdir()), before)
+
+    def test_install_replaces_symlink_without_touching_target(self):
+        target = self.root / 'unrelated'
+        target.write_bytes(b'preserve')
+        target.chmod(0o600)
+        destination = self.root / 'bin/grype'
+        destination.parent.mkdir()
+        destination.symlink_to(target)
+        data = self.archive()
+        self.lock['assets']['amd64']['sha256'] = hashlib.sha256(data).hexdigest()
+        self.lock_path.write_text(json.dumps(self.lock))
+        with patch.object(dep.urllib.request, 'urlopen', return_value=io.BytesIO(data)):
+            dep.install(self.root, 'amd64', destination)
+        self.assertFalse(destination.is_symlink())
+        self.assertEqual(destination.read_bytes(), b'binary')
+        self.assertEqual(destination.stat().st_mode & 0o777, 0o755)
+        self.assertEqual(target.read_bytes(), b'preserve')
+        self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(list(destination.parent.iterdir()), [destination])
 
     def test_install_checks_digest_and_member_before_overwriting_destination(self):
         destination = self.root / 'bin/grype'
