@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -115,7 +114,7 @@ def update(root):
             temporary = Path(output.name)
             json.dump(new, output, indent=2)
             output.write('\n')
-            os.fchmod(output.fileno(), 0o644)
+        temporary.chmod(0o644)
         temporary.replace(path)
     finally:
         if temporary is not None:
@@ -153,7 +152,7 @@ def install(root, arch, destination):
                 staged = Path(output.name)
                 with binary.open('rb') as source:
                     shutil.copyfileobj(source, output)
-                os.fchmod(output.fileno(), 0o755)
+            staged.chmod(0o755)
             staged.replace(destination)
         finally:
             if staged is not None:
