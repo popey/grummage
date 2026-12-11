@@ -1,0 +1,21 @@
+{
+  "version": "0.122.1",
+  "assets": {
+    "amd64": {
+      "name": "grype_0.122.1_linux_amd64.tar.gz",
+      "sha256": "f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538"
+    },
+    "arm64": {
+      "name": "grype_0.122.1_linux_arm64.tar.gz",
+      "sha256": "819e5be3d9516432fedb7b6b56df7306c3a16607606dfc05826eefbb00e471da"
+    },
+    "ppc64el": {
+      "name": "grype_0.122.1_linux_ppc64le.tar.gz",
+      "sha256": "b85faf0e6770b39758a5803e6517d6c6d4e57a5fe8e09f33ce6e678a0ef3fba0"
+    },
+    "s390x": {
+      "name": "grype_0.122.1_linux_s390x.tar.gz",
+      "sha256": "4aff31dc3e75fb4e46d667c3a9b4fc6ce87e57221ebbd484b8aff223e0c6c406"
+    }
+  }
+}
