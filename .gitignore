@@ -1,5 +1,7 @@
 debug_log.txt
 .venv/
+__pycache__/
+test-results/
 
 .claude/
 .codex/
